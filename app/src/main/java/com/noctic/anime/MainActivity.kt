@@ -3,6 +3,17 @@ package com.noctic.anime
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +49,15 @@ import com.noctic.anime.ui.theme.PureBlack
 import com.noctic.anime.ui.theme.PureWhite
 import com.noctic.anime.ui.theme.SurfaceDark
 
-private enum class AppScreen { SPLASH, LOGIN, HOME, HISTORY, PROGRESS, SETTINGS, PLAYER }
+private enum class AppScreen(val index: Int) {
+    SPLASH(-1),
+    LOGIN(-1),
+    HOME(0),
+    HISTORY(1),
+    PROGRESS(2),
+    SETTINGS(3),
+    PLAYER(4)
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +107,17 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     containerColor = PureBlack,
                     bottomBar = {
-                        if (showBottomBar) {
+                        AnimatedVisibility(
+                            visible = showBottomBar,
+                            enter = slideInVertically(
+                                initialOffsetY = { it },
+                                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                            ) + fadeIn(tween(200)),
+                            exit = slideOutVertically(
+                                targetOffsetY = { it },
+                                animationSpec = tween(200, easing = FastOutSlowInEasing)
+                            ) + fadeOut(tween(150))
+                        ) {
                             NavigationBar(containerColor = SurfaceDark) {
                                 NavigationBarItem(
                                     selected = screen == AppScreen.HOME,
@@ -128,75 +157,100 @@ class MainActivity : ComponentActivity() {
                             .background(PureBlack)
                             .padding(padding)
                     ) {
-                        when (screen) {
-                            AppScreen.SPLASH -> SplashScreen(
-                                logoResId = R.drawable.logo,
-                                onFinished = { screen = AppScreen.LOGIN }
-                            )
-
-                            AppScreen.LOGIN -> LoginScreen(
-                                logoResId = R.drawable.logo,
-                                onLoginSuccess = { name ->
-                                    currentUser = name
-                                    screen = AppScreen.HOME
-                                },
-                                onContinueGuest = {
-                                    currentUser = "GUEST"
-                                    screen = AppScreen.HOME
+                        AnimatedContent(
+                            targetState = screen,
+                            transitionSpec = {
+                                if (targetState == AppScreen.PLAYER || initialState == AppScreen.PLAYER) {
+                                    (fadeIn(tween(260)) + slideInVertically { it / 12 }) togetherWith
+                                            (fadeOut(tween(200)) + slideOutVertically { it / 12 })
+                                } else if (targetState.index >= 0 && initialState.index >= 0) {
+                                    val dir = if (targetState.index > initialState.index) 1 else -1
+                                    (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                                            slideInHorizontally(
+                                                tween(
+                                                    260,
+                                                    easing = FastOutSlowInEasing
+                                                )
+                                            ) { dir * it / 8 }) togetherWith
+                                            (fadeOut(tween(180)) +
+                                                    slideOutHorizontally(tween(220)) { -dir * it / 12 })
+                                } else {
+                                    fadeIn(tween(320, easing = FastOutSlowInEasing)) togetherWith
+                                            fadeOut(tween(240))
                                 }
-                            )
+                            },
+                            label = "screen_transition"
+                        ) { target ->
+                            when (target) {
+                                AppScreen.SPLASH -> SplashScreen(
+                                    logoResId = R.drawable.logo,
+                                    onFinished = { screen = AppScreen.LOGIN }
+                                )
 
-                            AppScreen.HOME -> HomeScreen(
-                                logoResId = R.drawable.logo,
-                                streakDays = 7,
-                                level = 12,
-                                continueTitle = "Solo Leveling",
-                                continueEpisode = "EP 08 / 12",
-                                continueProgress = 0.65f,
-                                items = sampleItems,
-                                onContinueClick = {
-                                    activeStreamUrl = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
-                                    screen = AppScreen.PLAYER
-                                },
-                                onAnimeClick = {
-                                    activeStreamUrl = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
-                                    screen = AppScreen.PLAYER
-                                }
-                            )
+                                AppScreen.LOGIN -> LoginScreen(
+                                    logoResId = R.drawable.logo,
+                                    onLoginSuccess = { name ->
+                                        currentUser = name
+                                        screen = AppScreen.HOME
+                                    },
+                                    onContinueGuest = {
+                                        currentUser = "GUEST"
+                                        screen = AppScreen.HOME
+                                    }
+                                )
 
-                            AppScreen.HISTORY -> HistoryScreen(
-                                items = sampleHistory,
-                                onItemClick = {
-                                    activeStreamUrl = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
-                                    screen = AppScreen.PLAYER
-                                }
-                            )
+                                AppScreen.HOME -> HomeScreen(
+                                    logoResId = R.drawable.logo,
+                                    streakDays = 7,
+                                    level = 12,
+                                    continueTitle = "Solo Leveling",
+                                    continueEpisode = "EP 08 / 12",
+                                    continueProgress = 0.65f,
+                                    items = sampleItems,
+                                    onContinueClick = {
+                                        activeStreamUrl = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+                                        screen = AppScreen.PLAYER
+                                    },
+                                    onAnimeClick = {
+                                        activeStreamUrl = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+                                        screen = AppScreen.PLAYER
+                                    }
+                                )
 
-                            AppScreen.PROGRESS -> ProgressScreen(
-                                level = 12,
-                                rankName = "REGULAR",
-                                currentXp = 1240,
-                                nextLevelXp = 1500,
-                                streakDays = 7,
-                                todayWatched = 1,
-                                dailyTarget = 2,
-                                activityLevels = sampleActivity
-                            )
+                                AppScreen.HISTORY -> HistoryScreen(
+                                    items = sampleHistory,
+                                    onItemClick = {
+                                        activeStreamUrl = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+                                        screen = AppScreen.PLAYER
+                                    }
+                                )
 
-                            AppScreen.SETTINGS -> SettingsScreen(
-                                username = currentUser,
-                                level = 12,
-                                rankName = "REGULAR",
-                                currentXp = 1240,
-                                nextLevelXp = 1500,
-                                onClearCache = { cacheDir.deleteRecursively() },
-                                onLogout = { screen = AppScreen.LOGIN }
-                            )
+                                AppScreen.PROGRESS -> ProgressScreen(
+                                    level = 12,
+                                    rankName = "REGULAR",
+                                    currentXp = 1240,
+                                    nextLevelXp = 1500,
+                                    streakDays = 7,
+                                    todayWatched = 1,
+                                    dailyTarget = 2,
+                                    activityLevels = sampleActivity
+                                )
 
-                            AppScreen.PLAYER -> PlayerScreen(
-                                streamUrl = activeStreamUrl,
-                                onBack = { screen = AppScreen.HOME }
-                            )
+                                AppScreen.SETTINGS -> SettingsScreen(
+                                    username = currentUser,
+                                    level = 12,
+                                    rankName = "REGULAR",
+                                    currentXp = 1240,
+                                    nextLevelXp = 1500,
+                                    onClearCache = { cacheDir.deleteRecursively() },
+                                    onLogout = { screen = AppScreen.LOGIN }
+                                )
+
+                                AppScreen.PLAYER -> PlayerScreen(
+                                    streamUrl = activeStreamUrl,
+                                    onBack = { screen = AppScreen.HOME }
+                                )
+                            }
                         }
                     }
                 }
